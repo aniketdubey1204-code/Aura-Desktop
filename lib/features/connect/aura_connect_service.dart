@@ -5,13 +5,16 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Represents a remote Aura device (e.g. Android phone connected to a speaker).
+import '../../core/audio/stream_models.dart';
+import '../player/playback_service.dart';
+
+/// Represents a remote Aura device (e.g. Android phone or Desktop).
 @immutable
 class AuraConnectDevice {
   final String id;
   final String name;
   final String type; // 'phone', 'desktop'
-  final String outputRoute; // e.g. "Bluetooth: JBL Flip 6", "Phone speaker"
+  final String outputRoute;
   final String ip;
   final int port;
   final DateTime lastSeen;
@@ -77,6 +80,17 @@ class AuraRemoteTrack {
       duration: Duration(milliseconds: durMs),
     );
   }
+
+  PlayableTrack toPlayableTrack() {
+    return PlayableTrack(
+      title: title,
+      artist: artist,
+      album: album,
+      artworkUrl: artworkUrl,
+      videoId: videoId,
+      duration: duration,
+    );
+  }
 }
 
 /// Live snapshot of the Aura Connect mesh state.
@@ -116,7 +130,8 @@ class AuraConnectState {
   }) {
     return AuraConnectState(
       discoveredDevices: discoveredDevices ?? this.discoveredDevices,
-      activeDevice: clearActiveDevice ? null : (activeDevice ?? this.activeDevice),
+      activeDevice:
+          clearActiveDevice ? null : (activeDevice ?? this.activeDevice),
       isRemoteActive: isRemoteActive ?? this.isRemoteActive,
       isPlaying: isPlaying ?? this.isPlaying,
       position: position ?? this.position,
@@ -129,7 +144,7 @@ class AuraConnectState {
 
 final auraConnectProvider =
     StateNotifierProvider<AuraConnectNotifier, AuraConnectState>((ref) {
-  final notifier = AuraConnectNotifier();
+  final notifier = AuraConnectNotifier(ref);
   ref.onDispose(() => notifier.dispose());
   return notifier;
 });
@@ -137,21 +152,218 @@ final auraConnectProvider =
 class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
   static const int connectUdpPort = 8766;
   static const int defaultHttpPort = 8765;
+  static const int _maxHandoffQueueItems = 100;
 
+  final Ref _ref;
   RawDatagramSocket? _udpSocket;
+  HttpServer? _httpServer;
+  int _httpPort = defaultHttpPort;
   Timer? _discoveryTimer;
   Timer? _pollTimer;
   Timer? _tickerTimer;
   final HttpClient _httpClient = HttpClient()
     ..connectionTimeout = const Duration(seconds: 3);
+  late final String _desktopId =
+      'desktop-${Platform.localHostname.toLowerCase()}';
+  late final String _desktopName =
+      Platform.localHostname.isNotEmpty ? Platform.localHostname : 'Aura Desktop';
 
-  AuraConnectNotifier() : super(const AuraConnectState()) {
+  AuraConnectNotifier(this._ref) : super(const AuraConnectState()) {
+    _startHttpServer();
     _initDiscovery();
+  }
+
+  Future<void> _startHttpServer() async {
+    try {
+      _httpServer =
+          await HttpServer.bind(InternetAddress.anyIPv4, defaultHttpPort);
+      _httpPort = _httpServer!.port;
+    } catch (_) {
+      try {
+        _httpServer = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+        _httpPort = _httpServer!.port;
+      } catch (e) {
+        debugPrint('[AuraConnect] HTTP server bind failed: $e');
+        return;
+      }
+    }
+
+    _httpServer!.listen((HttpRequest req) async {
+      req.response.headers.set('Access-Control-Allow-Origin', '*');
+      req.response.headers
+          .set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      req.response.headers
+          .set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+      if (req.method == 'OPTIONS') {
+        req.response.statusCode = HttpStatus.ok;
+        await req.response.close();
+        return;
+      }
+
+      if (req.uri.path == '/aura-connect/state' && req.method == 'GET') {
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode(_buildLocalStateJson(includeQueue: true)));
+        await req.response.close();
+        return;
+      }
+
+      if (req.uri.path == '/aura-connect/action' &&
+          (req.method == 'POST' || req.method == 'GET')) {
+        final rawBody = await utf8.decoder.bind(req).join();
+        Map<String, dynamic> bodyJson = const {};
+        if (rawBody.trim().isNotEmpty) {
+          try {
+            bodyJson = jsonDecode(rawBody) as Map<String, dynamic>;
+          } catch (_) {}
+        }
+        final action =
+            (bodyJson['action'] as String?) ?? req.uri.queryParameters['action'] ?? '';
+        await _handleIncomingAction(action, bodyJson, req.uri.queryParameters);
+        req.response.statusCode = HttpStatus.ok;
+        req.response.headers.contentType = ContentType.json;
+        req.response
+            .write(jsonEncode({'status': 'accepted', 'action': action}));
+        await req.response.close();
+        return;
+      }
+
+      req.response.statusCode = HttpStatus.notFound;
+      await req.response.close();
+    });
+  }
+
+  Future<void> _handleIncomingAction(
+    String action,
+    Map<String, dynamic> body,
+    Map<String, String> query,
+  ) async {
+    final playerNotifier = _ref.read(playbackServiceProvider.notifier);
+    final playerState = _ref.read(playbackServiceProvider);
+    switch (action) {
+      case 'play':
+        if (!playerState.isPlaying) await playerNotifier.toggle();
+        break;
+      case 'pause':
+        if (playerState.isPlaying) await playerNotifier.pause();
+        break;
+      case 'toggle':
+        await playerNotifier.toggle();
+        break;
+      case 'seek':
+        final posMs = (body['positionMs'] as num?)?.toInt() ??
+            int.tryParse(query['positionMs'] ?? '') ??
+            0;
+        await playerNotifier.seek(Duration(milliseconds: posMs));
+        break;
+      case 'skip_next':
+      case 'next':
+        await playerNotifier.next();
+        break;
+      case 'skip_previous':
+      case 'previous':
+        await playerNotifier.previous();
+        break;
+      case 'handoff_queue':
+        final rawTracks = body['tracks'] as List<dynamic>? ?? const [];
+        final tracks = rawTracks
+            .whereType<Map<String, dynamic>>()
+            .map((t) => AuraRemoteTrack.fromJson(t).toPlayableTrack())
+            .where((t) => t.title.isNotEmpty)
+            .toList();
+        if (tracks.isEmpty) break;
+        final startIndex =
+            ((body['currentIndex'] as num?)?.toInt() ?? 0).clamp(0, tracks.length - 1);
+        final posMs = ((body['positionMs'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+        final autoPlay = body['isPlaying'] as bool? ?? true;
+        final sourceLabel =
+            (body['sourceLabel'] as String?)?.trim().isNotEmpty == true
+                ? body['sourceLabel'] as String
+                : 'Aura Connect';
+
+        state = state.copyWith(isRemoteActive: false);
+        await playerNotifier.playQueue(tracks, startIndex,
+            sourceLabel: sourceLabel);
+        if (posMs > 500) {
+          await playerNotifier.seek(Duration(milliseconds: posMs));
+        }
+        if (!autoPlay) {
+          await playerNotifier.pause();
+        }
+        break;
+    }
+  }
+
+  Map<String, dynamic> _buildLocalStateJson({required bool includeQueue}) {
+    final local = _ref.read(playbackServiceProvider);
+    final current = local.current;
+    final rawQueue = local.queue.isNotEmpty
+        ? local.queue
+        : (current != null ? [current] : const <PlayableTrack>[]);
+    final (windowed, relativeIdx) =
+        _sliceQueueWindow(rawQueue, local.currentIndex);
+
+    Map<String, dynamic> encodeTrack(PlayableTrack t, [Duration? fallbackDur]) =>
+        {
+          'title': t.title,
+          'artist': t.artist,
+          'album': t.album,
+          'artworkUrl': t.artworkUrl,
+          'videoId': t.videoId,
+          'durationMs': (t.duration > Duration.zero
+                  ? t.duration
+                  : (fallbackDur ?? Duration.zero))
+              .inMilliseconds,
+        };
+
+    return {
+      'type': 'aura_state',
+      'status': 'ok',
+      'device': {
+        'id': _desktopId,
+        'name': _desktopName,
+        'type': 'desktop',
+        'outputRoute': 'PC Speakers',
+        'httpPort': _httpPort,
+      },
+      'playback': {
+        'isPlaying': local.isPlaying,
+        'positionMs': local.position.inMilliseconds,
+        'durationMs': local.duration.inMilliseconds,
+        'volume': local.volume,
+        'track': current != null ? encodeTrack(current, local.duration) : null,
+        if (includeQueue) ...{
+          'currentIndex': relativeIdx,
+          'queue': windowed.map((t) => encodeTrack(t)).toList(),
+        },
+      },
+    };
+  }
+
+  (List<PlayableTrack>, int) _sliceQueueWindow(
+      List<PlayableTrack> queue, int currentIndex) {
+    if (queue.isEmpty) return (const [], 0);
+    final clamped = currentIndex.clamp(0, queue.length - 1);
+    if (queue.length <= _maxHandoffQueueItems) return (queue, clamped);
+    const half = _maxHandoffQueueItems ~/ 2;
+    final start =
+        (clamped - half).clamp(0, queue.length - _maxHandoffQueueItems);
+    final end = (start + _maxHandoffQueueItems).clamp(0, queue.length);
+    return (queue.sublist(start, end), clamped - start);
   }
 
   void _initDiscovery() async {
     try {
-      _udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      try {
+        _udpSocket = await RawDatagramSocket.bind(
+          InternetAddress.anyIPv4,
+          connectUdpPort,
+          reuseAddress: true,
+        );
+      } catch (_) {
+        _udpSocket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      }
       _udpSocket?.broadcastEnabled = true;
       _udpSocket?.listen((RawSocketEvent event) {
         if (event == RawSocketEvent.read) {
@@ -162,14 +374,13 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
         }
       });
 
-      // Send immediate discovery beacon and every 3 seconds thereafter
       _sendDiscoveryPing();
       _discoveryTimer = Timer.periodic(const Duration(seconds: 3), (_) {
         _sendDiscoveryPing();
+        _sendLocalPresenceBeacon();
         _pruneStaleDevices();
       });
 
-      // Local 1-second position ticker for smooth scrubbing display while playing
       _tickerTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (state.isRemoteActive && state.isPlaying) {
           final nextPos = state.position + const Duration(seconds: 1);
@@ -187,9 +398,20 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
     try {
       final msg = utf8.encode(jsonEncode({
         'type': 'aura_discover',
-        'fromDevice': 'Aura-Desktop',
+        'deviceId': _desktopId,
+        'deviceName': _desktopName,
+        'deviceType': 'desktop',
+        'httpPort': _httpPort,
         'clientTime': DateTime.now().millisecondsSinceEpoch,
       }));
+      _udpSocket?.send(msg, InternetAddress('255.255.255.255'), connectUdpPort);
+    } catch (_) {}
+  }
+
+  void _sendLocalPresenceBeacon() {
+    try {
+      final msg = utf8.encode(
+          jsonEncode(_buildLocalStateJson(includeQueue: false)));
       _udpSocket?.send(msg, InternetAddress('255.255.255.255'), connectUdpPort);
     } catch (_) {}
   }
@@ -201,11 +423,22 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
       final json = jsonDecode(text) as Map<String, dynamic>;
       final type = json['type'] as String? ?? '';
 
+      if (type == 'aura_discover' || type == 'aura_ping') {
+        final senderId = json['deviceId'] as String? ?? '';
+        if (senderId == _desktopId) return;
+        final replyBytes = utf8.encode(
+            jsonEncode(_buildLocalStateJson(includeQueue: false)));
+        _udpSocket?.send(replyBytes, datagram.address, datagram.port);
+        return;
+      }
+
       if (type == 'aura_presence' || type == 'aura_state') {
         final devJson = json['device'] as Map<String, dynamic>?;
         final devId = devJson?['id'] as String? ??
             json['deviceId'] as String? ??
             'unknown-device';
+        if (devId == _desktopId) return;
+
         final devName = devJson?['name'] as String? ??
             json['deviceName'] as String? ??
             'Aura Device';
@@ -232,7 +465,6 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
 
         _upsertDevice(device);
 
-        // Instant parse from UDP broadcast packet for zero-latency reflection
         final playback = json['playback'] as Map<String, dynamic>?;
         final isPlaying = playback?['isPlaying'] as bool? ??
             json['isPlaying'] as bool? ??
@@ -240,11 +472,14 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
         final trackObj = playback?['track'] as Map<String, dynamic>?;
         final hasTrack = trackObj != null;
 
-        if (playback != null && (state.activeDevice?.id == device.id || state.activeDevice == null)) {
+        if (playback != null &&
+            (state.activeDevice?.id == device.id ||
+                state.activeDevice == null)) {
           final posMs = (playback['positionMs'] as num?)?.toInt() ?? 0;
           final durMs = (playback['durationMs'] as num?)?.toInt() ?? 0;
           final vol = (playback['volume'] as num?)?.toDouble() ?? 1.0;
-          final track = trackObj != null ? AuraRemoteTrack.fromJson(trackObj) : null;
+          final track =
+              trackObj != null ? AuraRemoteTrack.fromJson(trackObj) : null;
 
           if (hasTrack || isPlaying) {
             state = state.copyWith(
@@ -313,15 +548,25 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
     });
   }
 
-  Future<void> _pollDeviceState(AuraConnectDevice device) async {
+  Future<Map<String, dynamic>?> _fetchDeviceStateJson(
+      AuraConnectDevice device) async {
     try {
-      final uri = Uri.parse('http://${device.ip}:${device.port}/aura-connect/state');
+      final uri =
+          Uri.parse('http://${device.ip}:${device.port}/aura-connect/state');
       final req = await _httpClient.getUrl(uri);
       final resp = await req.close();
-      if (resp.statusCode != 200) return;
-
+      if (resp.statusCode != 200) return null;
       final body = await resp.transform(utf8.decoder).join();
-      final json = jsonDecode(body) as Map<String, dynamic>;
+      return jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _pollDeviceState(AuraConnectDevice device) async {
+    try {
+      final json = await _fetchDeviceStateJson(device);
+      if (json == null) return;
 
       final devObj = json['device'] as Map<String, dynamic>?;
       final playback = json['playback'] as Map<String, dynamic>?;
@@ -357,10 +602,9 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
     } catch (_) {}
   }
 
-  // Remote transport controls dispatched directly to the active remote phone:
-
-  Future<void> _postAction(Map<String, dynamic> actionData) async {
-    final dev = state.activeDevice;
+  Future<void> _postAction(Map<String, dynamic> actionData,
+      {AuraConnectDevice? targetDevice}) async {
+    final dev = targetDevice ?? state.activeDevice;
     if (dev == null) return;
     try {
       final action = actionData['action'] as String? ?? '';
@@ -393,7 +637,6 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
       req.add(bodyBytes);
       final resp = await req.close();
       await resp.drain();
-      // Immediately refresh state
       _pollDeviceState(dev);
     } catch (e) {
       debugPrint('[AuraConnect] Action failed: $e');
@@ -477,9 +720,88 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
     });
   }
 
-  /// Transfer playback to local PC speakers.
-  void switchToLocal() {
+  /// Pulls the remote phone's current queue, track, and position onto this PC and pauses the phone.
+  Future<void> switchToLocal() async {
+    final dev = state.activeDevice;
     state = state.copyWith(isRemoteActive: false);
+    if (dev == null) return;
+
+    final json = await _fetchDeviceStateJson(dev);
+    final playback = json?['playback'] as Map<String, dynamic>?;
+    if (playback == null) return;
+
+    final rawQueue = playback['queue'] as List<dynamic>? ?? const [];
+    final tracks = rawQueue
+        .whereType<Map<String, dynamic>>()
+        .map((t) => AuraRemoteTrack.fromJson(t).toPlayableTrack())
+        .where((t) => t.title.isNotEmpty)
+        .toList();
+    final fallbackTrack = playback['track'] is Map<String, dynamic>
+        ? AuraRemoteTrack.fromJson(playback['track'] as Map<String, dynamic>)
+            .toPlayableTrack()
+        : state.currentTrack?.toPlayableTrack();
+    final queue = tracks.isNotEmpty
+        ? tracks
+        : (fallbackTrack != null ? [fallbackTrack] : const <PlayableTrack>[]);
+    if (queue.isEmpty) return;
+
+    final startIndex =
+        ((playback['currentIndex'] as num?)?.toInt() ?? 0).clamp(0, queue.length - 1);
+    final posMs = (playback['positionMs'] as num?)?.toInt() ??
+        state.position.inMilliseconds;
+    final wasPlaying = playback['isPlaying'] as bool? ?? state.isPlaying;
+
+    await _postAction({'action': 'pause'}, targetDevice: dev);
+    final playerNotifier = _ref.read(playbackServiceProvider.notifier);
+    await playerNotifier.playQueue(queue, startIndex,
+        sourceLabel: 'Handoff from ${dev.name}');
+    if (posMs > 500) {
+      await playerNotifier.seek(Duration(milliseconds: posMs));
+    }
+    if (!wasPlaying) {
+      await playerNotifier.pause();
+    }
+  }
+
+  /// Hands off Desktop's current queue, track, and position to [device] and pauses local playback.
+  Future<void> handoffToRemote(AuraConnectDevice device) async {
+    final local = _ref.read(playbackServiceProvider);
+    final current = local.current;
+    final rawQueue = local.queue.isNotEmpty
+        ? local.queue
+        : (current != null ? [current] : const <PlayableTrack>[]);
+    if (rawQueue.isEmpty) return;
+
+    final (windowed, relativeIdx) =
+        _sliceQueueWindow(rawQueue, local.currentIndex);
+    final posMs = local.position.inMilliseconds;
+    final wasPlaying = local.isPlaying;
+
+    await _postAction(
+      {
+        'action': 'handoff_queue',
+        'currentIndex': relativeIdx,
+        'positionMs': posMs,
+        'isPlaying': wasPlaying,
+        'sourceLabel': 'Handoff from $_desktopName',
+        'tracks': windowed
+            .map((t) => {
+                  'title': t.title,
+                  'artist': t.artist,
+                  'album': t.album,
+                  'artworkUrl': t.artworkUrl,
+                  'videoId': t.videoId,
+                  'durationMs': t.duration.inMilliseconds,
+                })
+            .toList(),
+      },
+      targetDevice: device,
+    );
+
+    if (wasPlaying) {
+      await _ref.read(playbackServiceProvider.notifier).pause();
+    }
+    _setActiveDevice(device, autoSwitch: true);
   }
 
   /// Resume remote control of phone.
@@ -495,6 +817,7 @@ class AuraConnectNotifier extends StateNotifier<AuraConnectState> {
     _pollTimer?.cancel();
     _tickerTimer?.cancel();
     _udpSocket?.close();
+    _httpServer?.close(force: true);
     _httpClient.close(force: true);
     super.dispose();
   }

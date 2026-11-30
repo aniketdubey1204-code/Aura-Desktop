@@ -1890,6 +1890,8 @@ class _DockOverflow extends ConsumerWidget {
     final output = ref.watch(audioOutputProvider);
     final outputName = output.selected?.displayName ?? 'System default';
     final outputEntries = _outputEntries(context, ref, output);
+    final auraConnect = ref.watch(auraConnectProvider);
+    final auraConnectNotifier = ref.read(auraConnectProvider.notifier);
     final hasCollapsed =
         showJamItem ||
         showQualityItem ||
@@ -1900,6 +1902,17 @@ class _DockOverflow extends ConsumerWidget {
       tooltip: 'More',
       icon: WaveIcons.more,
       menuItems: [
+        if (!auraConnect.isRemoteActive &&
+            auraConnect.discoveredDevices.isNotEmpty)
+          for (final dev in auraConnect.discoveredDevices)
+            WaveMenuAction(
+              leading: const Icon(WaveIcons.speaker, size: 15),
+              label: 'Handoff to ${dev.name}',
+              onPressed: () => auraConnectNotifier.handoffToRemote(dev),
+            ),
+        if (!auraConnect.isRemoteActive &&
+            auraConnect.discoveredDevices.isNotEmpty)
+          const WaveMenuSeparator(),
         // Collapsed priority controls reappear here — nothing is lost
         // at narrow widths, nothing overflows the window.
         if (showJamItem)
