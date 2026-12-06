@@ -115,10 +115,10 @@
       if (settingsStore.lastfmConnected) {
         handshake = null;
       } else {
-        lfmError = 'Not approved yet — approve LastWave in the browser, then retry.';
+        lfmError = 'Not approved yet — approve Aura in the browser, then retry.';
       }
     } catch {
-      lfmError = 'Not approved yet — approve LastWave in the browser, then retry.';
+      lfmError = 'Not approved yet — approve Aura in the browser, then retry.';
     } finally {
       busy = false;
     }
@@ -283,7 +283,7 @@
           <span class="min-w-0 flex-1 text-[12px] text-[var(--lw-text-secondary)]">
             {handshake === null
               ? 'API keys saved — click Connect to authorize in browser.'
-              : 'Approve LastWave in your browser, then click Finish.'}
+              : 'Approve Aura in your browser, then click Finish.'}
           </span>
           <Buttons variant="secondary" size="sm" disabled={busy} onclick={() => (editingLfmKeys = true)}>
             Edit keys

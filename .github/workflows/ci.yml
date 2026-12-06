@@ -134,7 +134,7 @@ jobs:
         with:
           tauriScript: bun run tauri
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -223,7 +223,7 @@ jobs:
           tauriScript: bun run tauri
           args: --target aarch64-pc-windows-msvc
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -314,7 +314,7 @@ jobs:
         with:
           tauriScript: bun run tauri
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -334,7 +334,7 @@ jobs:
           tauriScript: bun run tauri
           args: --bundles appimage --config src-tauri/tauri.appimage.conf.json
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -433,7 +433,7 @@ jobs:
         with:
           tauriScript: bun run tauri
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -450,7 +450,7 @@ jobs:
           tauriScript: bun run tauri
           args: --bundles appimage --config src-tauri/tauri.appimage.conf.json
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false
@@ -539,7 +539,7 @@ jobs:
           tauriScript: bun run tauri
           args: --target universal-apple-darwin
           tagName: ${{ github.ref_name }}
-          releaseName: LastWave ${{ github.ref_name }}
+          releaseName: Aura ${{ github.ref_name }}
           releaseBody: 'See the assets to download and install this version.'
           releaseDraft: true
           prerelease: false

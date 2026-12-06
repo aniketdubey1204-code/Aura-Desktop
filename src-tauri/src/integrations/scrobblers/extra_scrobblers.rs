@@ -224,8 +224,8 @@ impl ListenBrainzScrobbler {
         obj.insert(
             "additional_info".to_string(),
             json!({
-                "media_player": "LastWave",
-                "submission_client": "LastWave Desktop",
+                "media_player": "Aura",
+                "submission_client": "Aura Desktop",
                 "submission_client_version": APP_VERSION,
             }),
         );

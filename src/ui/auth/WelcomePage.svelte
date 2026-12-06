@@ -28,7 +28,7 @@
       </div>
 
       <h1 class="mt-5 text-[22px] font-bold tracking-[-0.4px] text-[var(--lw-text-primary)]">
-        LastWave Desktop
+        Aura Desktop
       </h1>
       <p class="mt-2 text-[13px] leading-[1.45] text-[var(--lw-text-secondary)]">
         Audiophile playback with lossless signal paths, 15-band EQ, synced word-by-word lyrics, and plugins.
@@ -50,19 +50,19 @@
       </div>
 
       <div class="mt-6 flex flex-col gap-2">
-        <Buttons variant="primary" class="w-full" onclick={onComplete}>Open LastWave</Buttons>
+        <Buttons variant="primary" class="w-full" onclick={onComplete}>Open Aura</Buttons>
         <Buttons variant="secondary" class="w-full" onclick={onComplete}>Continue as Guest</Buttons>
       </div>
 
       <div class="mt-5 flex justify-center">
         <a
-          href="https://github.com/Clash-Projects/LastWave-Desktop"
+          href="https://github.com/aniketdubey1204-code/Aura-Desktop"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[var(--lw-text-tertiary)] transition-colors hover:text-[var(--lw-text-primary)]"
         >
           <WaveIcon name="external" size={12} />
-          <span>github.com/Clash-Projects/LastWave-Desktop</span>
+          <span>github.com/aniketdubey1204-code/Aura-Desktop</span>
         </a>
       </div>
     </div>

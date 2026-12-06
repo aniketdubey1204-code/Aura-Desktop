@@ -359,7 +359,7 @@ pub fn diagnostics_export_logs(state: State<'_, AppState>) -> Result<String, Str
         .filter_map(|p| p.file_name().and_then(|n| n.to_str()).map(str::to_string))
         .collect();
     let report = format!(
-        "LastWave Desktop Diagnostics\n\
+        "Aura Desktop Diagnostics\n\
          Version: {APP_VERSION}\n\
          OS: {} ({})\n\
          App Support Dir: {}\n\

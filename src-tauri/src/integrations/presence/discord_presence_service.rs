@@ -17,9 +17,9 @@ pub const DISCORD_APPLICATION_ID: &str = "1552563991426105414";
 
 /// Brand mark for the card's small badge (and the fallback large image).
 pub const DISCORD_LOGO_ASSET: &str =
-    "https://raw.githubusercontent.com/Clash-Projects/LastWave-Desktop/main/lastwave-logo.png";
+    "https://raw.githubusercontent.com/aniketdubey1204-code/Aura-Desktop/main/aura-logo.png";
 
-const REPO_URL: &str = "https://github.com/Clash-Projects/LastWave-Desktop";
+const REPO_URL: &str = "https://github.com/aniketdubey1204-code/Aura-Desktop";
 const MAX_FIELD: usize = 120;
 const MAX_STATE: usize = 125;
 const SEEK_TOLERANCE_MS: i64 = 2_000;
@@ -328,7 +328,7 @@ pub fn build_activity_payload(
     let title = clip_field(&track.title);
     let head = if track.artist.trim().is_empty() {
         if track.album.trim().is_empty() {
-            "LastWave".to_string()
+            "Aura".to_string()
         } else {
             track.album.trim().to_string()
         }
@@ -372,9 +372,9 @@ pub fn build_activity_payload(
         clip_field(&track.album)
     };
     let small_text = clip_field(&if quality.is_empty() {
-        "LastWave".to_string()
+        "Aura".to_string()
     } else {
-        format!("LastWave · {quality}")
+        format!("Aura · {quality}")
     });
 
     obj.insert(
@@ -397,11 +397,11 @@ pub fn build_activity_payload(
         "buttons".to_string(),
         json!([
             {
-                "label": "Listen On LastWave",
+                "label": "Listen On Aura",
                 "url": listen_url,
             },
             {
-                "label": "Get LastWave",
+                "label": "Get Aura",
                 "url": REPO_URL,
             }
         ]),
@@ -464,9 +464,9 @@ fn rate_label(khz: f64) -> String {
 
 fn activity_name(title: &str) -> String {
     if title.trim().is_empty() {
-        "LastWave".to_string()
+        "Aura".to_string()
     } else {
-        format!("LastWave · {}", title.trim())
+        format!("Aura · {}", title.trim())
     }
 }
 
@@ -518,7 +518,7 @@ mod tests {
         );
         let payload = build_activity_payload(&track, &snap, 1_700_000_000_000);
         assert_eq!(payload["type"], 2);
-        assert_eq!(payload["name"], "LastWave · Everything In Its Right Place");
+        assert_eq!(payload["name"], "Aura · Everything In Its Right Place");
         assert_eq!(payload["details"], "Everything In Its Right Place");
         assert_eq!(
             payload["state"],

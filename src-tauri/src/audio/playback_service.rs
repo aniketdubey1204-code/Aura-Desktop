@@ -1586,7 +1586,7 @@ impl PlaybackService {
 
         let config = DeckConfig {
             role: "primary",
-            title: "LastWave",
+            title: "Aura",
             buffer_bytes: 4 * 1024 * 1024,
             demuxer_max_bytes: "6MiB",
             demuxer_max_back_bytes: "2MiB",
@@ -1854,7 +1854,7 @@ impl PlaybackService {
         };
         let config = DeckConfig {
             role: "standby",
-            title: "LastWave Standby",
+            title: "Aura Standby",
             buffer_bytes: 2 * 1024 * 1024,
             demuxer_max_bytes: "2MiB",
             demuxer_max_back_bytes: "0",

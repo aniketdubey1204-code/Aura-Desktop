@@ -561,7 +561,7 @@ pub fn library_backup_preview(
         },
         BackupRead::Invalid => BackupPreviewResponse {
             valid: false,
-            invalid_reason: Some("That file is not a LastWave backup.".to_string()),
+            invalid_reason: Some("That file is not an Aura backup.".to_string()),
             playlist_count: 0,
             exclusion_count: 0,
             history_count: 0,
@@ -569,7 +569,7 @@ pub fn library_backup_preview(
         },
         BackupRead::Unsupported => BackupPreviewResponse {
             valid: false,
-            invalid_reason: Some("That backup was created by a newer version of LastWave.".to_string()),
+            invalid_reason: Some("That backup was created by a newer version of Aura.".to_string()),
             playlist_count: 0,
             exclusion_count: 0,
             history_count: 0,

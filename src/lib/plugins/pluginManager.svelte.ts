@@ -400,10 +400,10 @@ class PluginManager {
     }
     const minApp = rec.manifest.minAppVersion;
     if (minApp && !isVersionAtLeast(APP_VERSION, minApp)) {
-      const msg = `${rec.manifest.name} needs LastWave ${minApp} or newer (this is ${APP_VERSION})`;
+      const msg = `${rec.manifest.name} needs Aura ${minApp} or newer (this is ${APP_VERSION})`;
       // checkCompatibility runs on every sync: warn once, not on each pass.
       if (rec.error !== msg) {
-        featuresStore.showToast({ title: 'Update LastWave to use this plugin', subtitle: msg, severity: 'warning' });
+        featuresStore.showToast({ title: 'Update Aura to use this plugin', subtitle: msg, severity: 'warning' });
       }
       rec.error = msg;
       rec.enabled = false;
@@ -638,7 +638,7 @@ class PluginManager {
     }
     if (manifest.apiVersion !== SUPPORTED_API_VERSION) {
       throw new Error(
-        `Plugin "${manifest.name}" uses apiVersion ${manifest.apiVersion}, but LastWave supports apiVersion ${SUPPORTED_API_VERSION}.`
+        `Plugin "${manifest.name}" uses apiVersion ${manifest.apiVersion}, but Aura supports apiVersion ${SUPPORTED_API_VERSION}.`
       );
     }
 
@@ -872,8 +872,8 @@ class PluginManager {
     // Don't install something that would only be switched straight off again.
     if (entry.minAppVersion && !isVersionAtLeast(APP_VERSION, entry.minAppVersion)) {
       featuresStore.showToast({
-        title: 'Update LastWave to use this plugin',
-        subtitle: `${entry.name} needs LastWave ${entry.minAppVersion} or newer (this is ${APP_VERSION})`,
+        title: 'Update Aura to use this plugin',
+        subtitle: `${entry.name} needs Aura ${entry.minAppVersion} or newer (this is ${APP_VERSION})`,
         severity: 'warning',
       });
       return;

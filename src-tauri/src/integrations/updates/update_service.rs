@@ -15,9 +15,9 @@ use crate::extractor::http_client::HttpClientFactory;
 use crate::models::app_info::APP_VERSION;
 
 pub const REPO_OWNER: &str = "Clash-Projects";
-pub const REPO_NAME: &str = "LastWave-Desktop";
+pub const REPO_NAME: &str = "Aura-Desktop";
 pub const RELEASES_LATEST_URL: &str =
-    "https://api.github.com/repos/Clash-Projects/LastWave-Desktop/releases/latest";
+    "https://api.github.com/repos/aniketdubey1204-code/Aura-Desktop/releases/latest";
 
 #[derive(Debug, Error)]
 pub enum UpdateError {
@@ -761,7 +761,7 @@ mod tests {
             "tag_name": "v2.7.0",
             "name": "LastWave v2.7.0",
             "body": "Release notes",
-            "html_url": "https://github.com/Clash-Projects/LastWave-Desktop/releases/tag/v2.7.0",
+            "html_url": "https://github.com/aniketdubey1204-code/Aura-Desktop/releases/tag/v2.7.0",
             "published_at": "2026-11-26T10:00:00Z",
             "assets": [
                 {

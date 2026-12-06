@@ -900,7 +900,7 @@ fn opus_tags_packet(tags: &DownloadTags) -> Vec<u8> {
             comments.push(format!("METADATA_BLOCK_PICTURE={pic}"));
         }
     }
-    let vendor = b"LastWave Desktop";
+    let vendor = b"Aura Desktop";
     let mut out = Vec::new();
     out.extend_from_slice(b"OpusTags");
     out.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
@@ -990,8 +990,8 @@ fn vorbis_comment_block(tags: &DownloadTags) -> Vec<u8> {
     if !lyrics.is_empty() {
         comments.push(format!("LYRICS={lyrics}"));
     }
-    comments.push("ENCODER=LastWave Desktop".to_string());
-    let vendor = b"LastWave Desktop";
+    comments.push("ENCODER=Aura Desktop".to_string());
+    let vendor = b"Aura Desktop";
 
     let mut out = Vec::new();
     out.extend_from_slice(&(vendor.len() as u32).to_le_bytes());

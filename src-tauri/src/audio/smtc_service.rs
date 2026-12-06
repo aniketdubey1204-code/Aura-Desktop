@@ -349,7 +349,7 @@ mod mac {
         pub(super) fn new(handler: Arc<Mutex<Option<MediaActionHandler>>>) -> Option<Self> {
             let mut controls = MediaControls::new(PlatformConfig {
                 dbus_name: "lastwave",
-                display_name: "LastWave",
+                display_name: "Aura",
                 hwnd: None,
             })
             .ok()?;

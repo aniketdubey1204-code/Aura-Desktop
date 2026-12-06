@@ -253,7 +253,7 @@ export function getSettingsSearchIndex(platform: HostPlatform = 'windows'): Sett
     {
       id: 'about.main',
       section: 'about',
-      title: 'About LastWave',
+      title: 'About Aura',
       subtitle: 'Build and project links',
       keywords: 'version update check updates github links telegram discord issue',
     },

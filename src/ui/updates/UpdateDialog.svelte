@@ -8,7 +8,7 @@
   import Select from '$src/ui/components/Select.svelte';
   import WaveIcon from '$src/ui/theme/WaveIcon.svelte';
 
-  // LastWave Desktop `UpdateDialog` parity: changelog, package picker, "Don't show again for this
+  // Aura Desktop `UpdateDialog` parity: changelog, package picker, "Don't show again for this
   // version", download with progress + cancel, then the installer launches and the app quits.
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
@@ -245,7 +245,7 @@
         </div>
       {/if}
     {:else}
-      <h1 id="update-title" class="text-[18px] font-bold">LastWave is up to date</h1>
+      <h1 id="update-title" class="text-[18px] font-bold">Aura is up to date</h1>
       <p class="mt-2 text-[13px] text-[var(--lw-text-secondary)]">
         You're on the latest version{currentVersion ? `, v${currentVersion}` : ''}.
       </p>

@@ -379,7 +379,7 @@
       </div>
     </div>
 
-    <!-- LastWave-Native Fidelity & DSP Summary Card -->
+    <!-- Aura-Native Fidelity & DSP Summary Card -->
     <div class="grid grid-cols-2 gap-2.5">
       <div class="rounded-[12px] border border-[var(--lw-outline-soft)] bg-[var(--lw-surface)] px-3.5 py-3">
         <div class="flex items-center justify-between">

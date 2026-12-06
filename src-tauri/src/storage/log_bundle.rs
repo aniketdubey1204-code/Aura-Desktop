@@ -14,7 +14,7 @@ use super::diagnostics_log::DiagnosticsLog;
 use super::trace_crumb::TraceCrumb;
 
 const README: &str = "\
-LastWave Desktop diagnostics bundle
+Aura Desktop diagnostics bundle
 ===================================
 
 diagnostics.txt            App/build/platform summary, audio output path,
@@ -64,7 +64,7 @@ impl LogBundle {
     /// `LastWave-logs-20261023-171500.zip`.
     pub fn suggested_name(now: Option<DateTime<Local>>) -> String {
         let t = now.unwrap_or_else(Local::now);
-        format!("LastWave-logs-{}.zip", t.format("%Y%m%d-%H%M%S"))
+        format!("Aura-logs-{}.zip", t.format("%Y%m%d-%H%M%S"))
     }
 
     /// Name -> text content. Split out from `build` so tests can assert on
@@ -264,6 +264,6 @@ mod tests {
             .unwrap()
             .read_to_string(&mut readme)
             .unwrap();
-        assert!(readme.contains("LastWave Desktop diagnostics bundle"));
+        assert!(readme.contains("Aura Desktop diagnostics bundle"));
     }
 }
