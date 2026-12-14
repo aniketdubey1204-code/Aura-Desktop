@@ -811,6 +811,73 @@ pub async fn spotify_connect_sp_dc(
 }
 
 #[tauri::command]
+pub async fn spotify_begin_web_login(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SpotifySessionCheck, String> {
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+    let label = "spotify_sign_in_webview";
+    if let Some(existing) = app.get_webview_window(label) {
+        let _ = existing.destroy();
+    }
+
+    let login_url = url::Url::parse(
+        "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
+    )
+    .map_err(|e| format!("invalid url: {e}"))?;
+
+    let mut builder = WebviewWindowBuilder::new(&app, label, WebviewUrl::External(login_url))
+        .title("Sign in to Spotify — Aura")
+        .inner_size(480.0, 760.0)
+        .center();
+
+    if let Some(folder) = crate::extractor::webview_profile::webview_user_data_folder("auth") {
+        builder = builder.data_directory(folder);
+    }
+
+    let window = builder
+        .build()
+        .map_err(|e| format!("Failed to open Spotify sign-in window: {e}"))?;
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    while std::time::Instant::now() < deadline {
+        if app.get_webview_window(label).is_none() {
+            return Ok(SpotifySessionCheck::Missing);
+        }
+        let on_open_spotify = window
+            .url()
+            .ok()
+            .and_then(|u| u.host_str().map(|h| h.eq_ignore_ascii_case("open.spotify.com")))
+            .unwrap_or(false);
+
+        if on_open_spotify {
+            if let Ok(cookies) = window.cookies() {
+                if let Some(sp_dc) = cookies
+                    .into_iter()
+                    .find(|c| {
+                        c.name() == "sp_dc"
+                            && c.domain().unwrap_or("").contains("spotify.com")
+                            && !c.value().trim().is_empty()
+                    })
+                    .map(|c| c.value().trim().to_string())
+                {
+                    let check = state.spotify_auth.connect_with_sp_dc(&sp_dc).await;
+                    if check == SpotifySessionCheck::Ok {
+                        let _ = window.destroy();
+                        return Ok(check);
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    }
+
+    let _ = window.destroy();
+    Ok(SpotifySessionCheck::Missing)
+}
+
+#[tauri::command]
 pub async fn spotify_disconnect(state: State<'_, AppState>) -> Result<(), String> {
     state.spotify_auth.disconnect().await;
     Ok(())

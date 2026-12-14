@@ -44,6 +44,27 @@
     }
   }
 
+  async function signInWithBrowser() {
+    if (busy) return;
+    busy = true;
+    cookieError = '';
+    try {
+      const status = await ipcInvoke<string>('spotify_begin_web_login');
+      if (status === 'ok') {
+        settingsStore.spotifyConnected = true;
+        featuresStore.showToast({ title: 'Spotify connected', severity: 'success' });
+      }
+    } catch (err) {
+      featuresStore.showToast({
+        title: 'Spotify sign-in failed',
+        subtitle: err instanceof Error ? err.message : String(err),
+        severity: 'error',
+      });
+    } finally {
+      busy = false;
+    }
+  }
+
   async function disconnect() {
     if (busy) return;
     busy = true;
@@ -72,16 +93,27 @@
         Disconnect
       </Buttons>
     {:else}
-      <Buttons
-        variant="primary"
-        size="sm"
-        onclick={() => {
-          cookieError = '';
-          cookieDialog?.showModal();
-        }}
-      >
-        Login with cookies
-      </Buttons>
+      <div class="flex items-center gap-2">
+        <Buttons
+          variant="primary"
+          size="sm"
+          disabled={busy}
+          onclick={() => void signInWithBrowser()}
+        >
+          Sign in with Google / Spotify
+        </Buttons>
+        <Buttons
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onclick={() => {
+            cookieError = '';
+            cookieDialog?.showModal();
+          }}
+        >
+          Cookies
+        </Buttons>
+      </div>
     {/if}
   </div>
 

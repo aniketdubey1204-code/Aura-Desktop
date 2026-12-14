@@ -1090,6 +1090,7 @@ pub fn run() {
             commands::integrations::jam_on_player_snapshot,
             commands::integrations::spotify_connected,
             commands::integrations::spotify_connect_sp_dc,
+            commands::integrations::spotify_begin_web_login,
             commands::integrations::spotify_disconnect,
             commands::integrations::spotify_verify,
             commands::integrations::spotify_user_playlists,
