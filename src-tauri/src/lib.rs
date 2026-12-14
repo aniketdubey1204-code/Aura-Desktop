@@ -452,6 +452,7 @@ pub fn run() {
                 state.spotify_auth.load().await;
             });
             state.yt_library_sync.start();
+            state.aura_connect.start();
             DiagnosticsLog::info("persisted auth loaded");
 
             let emit_handle = handle.clone();
@@ -1033,6 +1034,11 @@ pub fn run() {
             commands::library::library_backup_restore_file,
             commands::library::library_stats_count,
             commands::library::library_stats_clear,
+            // commands::aura_connect
+            commands::aura_connect::aura_connect_peers,
+            commands::aura_connect::aura_connect_refresh,
+            commands::aura_connect::aura_connect_handoff_to_peer,
+            commands::aura_connect::aura_connect_pull_from_peer,
             // commands::integrations
             commands::integrations::lyrics_fetch,
             commands::integrations::lyrics_fetch_provider,

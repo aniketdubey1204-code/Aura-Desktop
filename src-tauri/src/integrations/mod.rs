@@ -2,6 +2,7 @@
 
 pub mod addons;
 pub mod artwork;
+pub mod aura_connect;
 pub mod deep_link;
 pub mod feed;
 pub mod home;

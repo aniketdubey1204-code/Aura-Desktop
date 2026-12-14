@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
+  import { Cast, Download, Laptop, RefreshCw, Send, Smartphone } from 'lucide-svelte';
   import { clampSubmenu, dismissDialogOnBackdrop, dismissFlyout } from '$src/app/accessibility';
   import { router } from '$src/app/router.svelte';
   import { downloadTrack, toggleTrackLike } from '$src/app/trackActions';
@@ -33,7 +35,66 @@
   let volBarEl = $state<HTMLDivElement | null>(null);
 
   let qualityOpen = $state(false);
+  let connectOpen = $state(false);
   let volumeFlyoutOpen = $state(false);
+
+  interface AuraConnectPeer {
+    id: string;
+    name: string;
+    type: string;
+    outputRoute: string;
+    ip: string;
+    port: number;
+    isPlaying: boolean;
+    currentTrackTitle?: string | null;
+    currentTrackArtist?: string | null;
+    lastSeenMs: number;
+  }
+
+  let connectPeers = $state<AuraConnectPeer[]>([]);
+  let connectLoading = $state(false);
+  let connectBusyPeerId = $state<string | null>(null);
+  let connectMessage = $state<string | null>(null);
+
+  async function refreshConnectPeers() {
+    connectLoading = true;
+    connectMessage = null;
+    try {
+      connectPeers = await invoke<AuraConnectPeer[]>('aura_connect_refresh');
+    } catch (err) {
+      connectMessage = err instanceof Error ? err.message : String(err);
+    } finally {
+      connectLoading = false;
+    }
+  }
+
+  async function handoffToPeer(peer: AuraConnectPeer) {
+    connectBusyPeerId = peer.id;
+    connectMessage = null;
+    try {
+      await invoke<boolean>('aura_connect_handoff_to_peer', { peerId: peer.id });
+      connectMessage = `Sent queue to ${peer.name}`;
+      connectOpen = false;
+    } catch (err) {
+      connectMessage = err instanceof Error ? err.message : String(err);
+    } finally {
+      connectBusyPeerId = null;
+    }
+  }
+
+  async function pullFromPeer(peer: AuraConnectPeer) {
+    connectBusyPeerId = peer.id;
+    connectMessage = null;
+    try {
+      await invoke<boolean>('aura_connect_pull_from_peer', { peerId: peer.id });
+      connectMessage = `Pulled playback from ${peer.name}`;
+      connectOpen = false;
+    } catch (err) {
+      connectMessage = err instanceof Error ? err.message : String(err);
+    } finally {
+      connectBusyPeerId = null;
+    }
+  }
   let overflowOpen = $state(false);
   let dockSubmenu = $state<'output' | 'sleep' | null>(null);
   let dockSubHoverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -493,6 +554,105 @@
           </button>
         </div>
       {/if}
+    </div>
+
+    <div class="relative" use:dismissFlyout={{ open: connectOpen, close: () => (connectOpen = false) }}>
+      <button
+        type="button"
+        class="dock-glyph dock-press"
+        onclick={() => {
+          const next = !connectOpen;
+          connectOpen = next;
+          if (next) void refreshConnectPeers();
+        }}
+        use:waveTooltip={'Aura Connect (Handoff)'}
+        aria-label="Aura Connect"
+        aria-expanded={connectOpen}
+      >
+        <Cast size={15} />
+      </button>
+
+      <div
+        data-open={connectOpen}
+        inert={!connectOpen}
+        class="lw-popover lw-flyout-surface absolute right-0 bottom-10 z-40 w-[300px] p-3"
+        style:--lw-popover-origin="bottom right"
+      >
+        <div class="flex items-center justify-between gap-2 pb-2">
+          <div>
+            <div class="text-[13px] font-semibold">Aura Connect</div>
+            <div class="text-[11px] opacity-65">Local Wi-Fi queue handoff</div>
+          </div>
+          <button
+            type="button"
+            class="dock-glyph dock-press"
+            onclick={() => void refreshConnectPeers()}
+            aria-label="Refresh devices"
+            disabled={connectLoading}
+          >
+            <RefreshCw size={14} class={connectLoading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+        <div class="lw-menu-sep mb-2"></div>
+        {#if connectMessage}
+          <div class="mb-2 rounded-lg bg-[var(--lw-surface-2)] px-2.5 py-1.5 text-[11px] opacity-85">
+            {connectMessage}
+          </div>
+        {/if}
+        {#if connectPeers.length === 0}
+          <div class="py-4 text-center text-[12px] opacity-65">
+            {connectLoading ? 'Scanning local Wi-Fi…' : 'No Aura devices found on this Wi-Fi.'}
+          </div>
+        {:else}
+          <div class="flex max-h-[240px] flex-col gap-2 overflow-y-auto">
+            {#each connectPeers as peer (peer.id)}
+              <div class="rounded-xl border border-white/10 bg-[var(--lw-surface-2)] p-2.5">
+                <div class="flex items-center gap-2">
+                  {#if peer.type === 'phone'}
+                    <Smartphone size={16} class="shrink-0 opacity-80" />
+                  {:else}
+                    <Laptop size={16} class="shrink-0 opacity-80" />
+                  {/if}
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[12.5px] font-semibold">{peer.name}</div>
+                    <div class="truncate text-[11px] opacity-65">
+                      {peer.currentTrackTitle
+                        ? `${peer.currentTrackTitle}${peer.currentTrackArtist ? ` · ${peer.currentTrackArtist}` : ''}`
+                        : peer.outputRoute}
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-2 flex items-center gap-1.5">
+                  {#if track}
+                    <Buttons
+                      variant="primary"
+                      size="sm"
+                      class="flex-1"
+                      disabled={connectBusyPeerId === peer.id}
+                      onclick={() => void handoffToPeer(peer)}
+                    >
+                      <Send size={12} />
+                      <span>Send here</span>
+                    </Buttons>
+                  {/if}
+                  {#if peer.currentTrackTitle}
+                    <Buttons
+                      variant="secondary"
+                      size="sm"
+                      class="flex-1"
+                      disabled={connectBusyPeerId === peer.id}
+                      onclick={() => void pullFromPeer(peer)}
+                    >
+                      <Download size={12} />
+                      <span>Pull</span>
+                    </Buttons>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
 
     <button

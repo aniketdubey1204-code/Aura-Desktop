@@ -106,6 +106,7 @@ pub struct AppState {
     pub playback: Arc<PlaybackService>,
     pub spectrum: Arc<SpectrumStreamController>,
     pub jam_sync: Arc<JamSyncBridge>,
+    pub aura_connect: Arc<crate::integrations::aura_connect::AuraConnectService>,
     app_handle: Arc<Mutex<Option<AppHandle>>>,
 }
 
@@ -323,6 +324,12 @@ impl AppState {
             Arc::clone(&jam),
             Arc::clone(&playback),
         ));
+        let aura_connect = Arc::new(
+            crate::integrations::aura_connect::AuraConnectService::new(
+                Arc::clone(&playback),
+                http.clone(),
+            ),
+        );
 
         Self {
             app_support_dir,
@@ -363,6 +370,7 @@ impl AppState {
             playback,
             spectrum,
             jam_sync,
+            aura_connect,
             app_handle: app_handle_slot,
         }
     }

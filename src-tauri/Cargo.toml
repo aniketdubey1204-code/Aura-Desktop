@@ -1,8 +1,8 @@
 [package]
 name = "lastwave"
-version = "3.0.0"
-description = "LastWave Desktop (Tauri v2 backend)"
-authors = ["LastWave"]
+version = "3.0.1"
+description = "Aura Desktop (Tauri v2 backend)"
+authors = ["Aura"]
 edition = "2021"
 
 [lib]
